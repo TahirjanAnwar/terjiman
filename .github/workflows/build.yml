@@ -12,6 +12,14 @@ on:
         description: "Tag for a draft release, like v1.2.0 (empty: only build the files)"
         required: false
         default: ""
+      mac_arm64_runner:
+        description: "GitHub Mac for the Apple Silicon build (when GitHub retires one, give a newer label here)"
+        required: false
+        default: "macos-26"
+      mac_intel_runner:
+        description: "GitHub Mac for the Intel build"
+        required: false
+        default: "macos-26-intel"
 
 permissions:
   contents: write
@@ -36,20 +44,21 @@ jobs:
           path: dist/Terjiman.exe
 
   mac:
-    runs-on: macos-14
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm64, x86_64]
+        include:
+          - arch: arm64
+            runner: ${{ inputs.mac_arm64_runner || 'macos-26' }}
+          - arch: x86_64
+            runner: ${{ inputs.mac_intel_runner || 'macos-26-intel' }}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: Python 3.11 from python.org (Intel and Apple Silicon, runs on macOS 10.9+)
         run: |
           curl -fsSLo python.pkg https://www.python.org/ftp/python/3.11.9/python-3.11.9-macos11.pkg
           sudo installer -pkg python.pkg -target /
-      - name: Rosetta, for the Intel build
-        if: matrix.arch == 'x86_64'
-        run: sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license || true
       - name: Build Terjiman.app and the .dmg
         run: bash tools/build_mac.sh ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
