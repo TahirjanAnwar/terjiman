@@ -31,9 +31,20 @@ codesign --force --deep --sign - "dist-$ARCH/Terjiman.app"      # ad-hoc: Apple 
 run "$VENV/bin/python" tools/mac_min_version.py "dist-$ARCH/Terjiman.app" "$ARCH" "$MINOS"
 
 echo "== the built app draws its windows (demo answers, no network)"
-if ! TERJIMAN_HOME="$PWD/build-$ARCH/home" run "dist-$ARCH/Terjiman.app/Contents/MacOS/Terjiman" \
-     --screenshot "$PWD/dist-$ARCH/screenshots"; then
-  echo "SCREENSHOTS FAILED"; cat "build-$ARCH/home/terjiman.log" || true; exit 1
+# At most 3 minutes per try (macOS has no "timeout" command; perl's alarm ends the app). GitHub's Intel Mac once
+# hung here for over 30 minutes, so if drawing on the screen fails or hangs, try Qt's offscreen mode, which needs
+# no window server and still renders every window with the app's own Qt, fonts and texts.
+shots() {
+  TERJIMAN_HOME="$PWD/build-$ARCH/home" perl -e 'alarm shift; exec @ARGV' 180 \
+    arch -"$ARCH" "dist-$ARCH/Terjiman.app/Contents/MacOS/Terjiman" --screenshot "$PWD/dist-$ARCH/screenshots"
+}
+if ! shots; then
+  echo "Drawing on the screen failed or took too long; the log so far:"
+  cat "build-$ARCH/home/terjiman.log" || true
+  if ! QT_QPA_PLATFORM=offscreen shots; then
+    echo "SCREENSHOTS FAILED"; cat "build-$ARCH/home/terjiman.log" || true; exit 1
+  fi
+  echo "(the pictures were made with Qt's offscreen mode)"
 fi
 ls "dist-$ARCH/screenshots"
 
@@ -42,5 +53,11 @@ STAGE="build-$ARCH/dmg"
 rm -rf "$STAGE" && mkdir -p "$STAGE"
 cp -R "dist-$ARCH/Terjiman.app" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Terjiman" -srcfolder "$STAGE" -ov -format UDZO "dist-$ARCH/Terjiman-mac-$NAME.dmg"
+for attempt in 1 2 3; do       # hdiutil sometimes reports "Resource busy" on build machines
+  if hdiutil create -volname "Terjiman" -srcfolder "$STAGE" -ov -format UDZO "dist-$ARCH/Terjiman-mac-$NAME.dmg"; then
+    break
+  fi
+  [ "$attempt" = 3 ] && exit 1
+  sleep 10
+done
 echo "Built dist-$ARCH/Terjiman-mac-$NAME.dmg"
