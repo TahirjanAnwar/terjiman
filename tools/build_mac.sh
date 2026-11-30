@@ -31,58 +31,57 @@ codesign --force --deep --sign - "dist-$ARCH/Terjiman.app"      # ad-hoc: Apple 
 run "$VENV/bin/python" tools/mac_min_version.py "dist-$ARCH/Terjiman.app" "$ARCH" "$MINOS"
 
 echo "== the built app draws its windows (demo answers, no network)"
-# Each try ends after 3 minutes at the latest. On GitHub's Intel Mac (macos-26-intel) the app started from this script
-# hung while drawing on the screen (Apple Silicon: seconds). Then 'sample' shows where the app's main thread waits,
-# a start through LaunchServices (like a double-click in Finder) is tried, and last Qt's offscreen mode, which needs
-# no window server and still renders every window with the app's own Qt, fonts and texts.
+# When a window first becomes active, Qt asks macOS's icon service for an icon ([NSWorkspace iconForFileType:]).
+# On GitHub's Intel Mac (macos-26-intel) that service never answers, so any Qt app waits there forever ('sample'
+# showed it on 2026-11-30; GitHub's Apple Silicon Mac answers at once, like every real Mac, where Finder and the Dock
+# use the service all the time). So first a 30-second check that the service answers: then the app must make all its
+# pictures on the screen within 3 minutes, or the build fails. Without the service the pictures are made with Qt's
+# offscreen mode, which needs no window server and still renders every window with the app's own Qt, fonts and texts.
 APP="dist-$ARCH/Terjiman.app"
 SHOTS="$PWD/dist-$ARCH/screenshots"
-OWN_HOME="$PWD/build-$ARCH/home"
-FINDER_HOME="$HOME/Library/Application Support/Terjiman"     # a built app started by LaunchServices keeps its log here
+export TERJIMAN_HOME="$PWD/build-$ARCH/home"
+PICTURES=$(( $(ls locales/*.json | wc -l) * 5 ))     # per language: 4 pictures of the box and 1 of Settings
 
-wait_app() {   # wait_app LABEL PID: waits up to 3 minutes for PID to end; on a hang shows where the app waits
-  local label="$1" pid="$2" waited=0 target
+finished() {   # finished SECONDS PID [quiet]: the exit code of PID, or 124 if it still ran after SECONDS (then ended)
+  local limit="$1" pid="$2" waited=0
   while kill -0 "$pid" 2>/dev/null; do
-    if [ "$waited" -ge 180 ]; then
-      target=$(pgrep -n -f "$APP/Contents/MacOS/Terjiman" || echo "$pid")
-      echo "Still running after 3 minutes ($label). Where its main thread waits (macOS 'sample'):"
-      sudo sample "$target" 3 -file "build-$ARCH/hang-$label.txt" >/dev/null 2>&1 || echo "(sample failed)"
-      awk '/^Call graph:/ {on=1; next} on && /^ +[0-9]+ Thread_/ {n++; if (n == 2) exit} on {print}' \
-        "build-$ARCH/hang-$label.txt" 2>/dev/null | cut -c1-260 | head -220 || true
-      kill -9 "$target" "$pid" 2>/dev/null || true
+    if [ "$waited" -ge "$limit" ]; then
+      if [ "${3:-}" != quiet ]; then
+        echo "Still running after $limit seconds. Where its main thread waits (macOS 'sample'):"
+        sample "$pid" 3 -file "build-$ARCH/hang.txt" >/dev/null 2>&1 ||
+          sudo -n sample "$pid" 3 -file "build-$ARCH/hang.txt" >/dev/null 2>&1 || echo "(sample failed)"
+        awk '/^Call graph:/ {on=1; next} on && /^ +[0-9]+ Thread_/ {n++; if (n == 2) exit} on {print}' \
+          "build-$ARCH/hang.txt" 2>/dev/null | cut -c1-260 | head -220 || true
+      fi
+      kill -9 "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
-      return 1
+      return 124
     fi
-    sleep 2
-    waited=$((waited + 2))
+    sleep 1
+    waited=$((waited + 1))
   done
   wait "$pid"
 }
 
-PICTURES=$(( $(ls locales/*.json | wc -l) * 5 ))     # per language: 4 pictures of the box and 1 of Settings
-try_shots() {   # try_shots LABEL COMMAND...: true when the app made every picture and quit within 3 minutes
-  local label="$1"; shift
+shots() {   # shots PLATFORM: true when the app made every picture and quit within 3 minutes
   rm -rf "$SHOTS"
-  "$@" &
-  wait_app "$label" $! && [ "$(ls "$SHOTS" 2>/dev/null | grep -c '\.png$')" -eq "$PICTURES" ]
+  QT_QPA_PLATFORM="$1" arch -"$ARCH" "$APP/Contents/MacOS/Terjiman" --screenshot "$SHOTS" &
+  finished 180 $! && [ "$(ls "$SHOTS" 2>/dev/null | grep -c '\.png$')" -eq "$PICTURES" ]
 }
 
-if try_shots direct env TERJIMAN_HOME="$OWN_HOME" arch -"$ARCH" "$APP/Contents/MacOS/Terjiman" --screenshot "$SHOTS"; then
-  echo "(pictures drawn on the screen)"
-else
-  echo "The log so far:"; cat "$OWN_HOME/terjiman.log" || true
-  echo "Starting it like a double-click in Finder (LaunchServices):"
-  if try_shots finder open -W -n "$PWD/$APP" --args --screenshot "$SHOTS"; then
-    echo "(pictures drawn on the screen, started through LaunchServices)"
-  else
-    echo "Its log:"; cat "$FINDER_HOME/terjiman.log" || true
-    if ! try_shots offscreen env TERJIMAN_HOME="$OWN_HOME" QT_QPA_PLATFORM=offscreen \
-        arch -"$ARCH" "$APP/Contents/MacOS/Terjiman" --screenshot "$SHOTS"; then
-      echo "SCREENSHOTS FAILED"; cat "$OWN_HOME/terjiman.log" || true; exit 1
-    fi
-    echo "(the pictures were made with Qt's offscreen mode)"
-  fi
+ICONS=0
+arch -"$ARCH" "$VENV/bin/python" -c 'import AppKit; AppKit.NSWorkspace.sharedWorkspace().iconForFileType_("txt")' &
+finished 30 $! quiet || ICONS=$?
+case "$ICONS" in
+  0)   PLATFORM=cocoa ;;
+  124) echo "macOS's icon service doesn't answer on this Mac, so the pictures are made with Qt's offscreen mode."
+       PLATFORM=offscreen ;;
+  *)   echo "ICON SERVICE CHECK FAILED (exit code $ICONS)"; exit 1 ;;
+esac
+if ! shots "$PLATFORM"; then
+  echo "SCREENSHOTS FAILED ($PLATFORM)"; cat "$TERJIMAN_HOME/terjiman.log" || true; exit 1
 fi
+echo "All $PICTURES pictures made ($PLATFORM):"
 ls "$SHOTS"
 
 echo "== the .dmg: the app and a link to Applications, to drag it there"
