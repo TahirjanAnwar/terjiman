@@ -32,10 +32,11 @@ import winkeys  # noqa: E402
 from PySide6.QtCore import QCoreApplication  # noqa: E402
 from PySide6.QtNetwork import QLocalSocket  # noqa: E402
 
-ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-OUT = Path(ARGS[0] if ARGS else ROOT / "test-output" / "app").resolve()
+ARGV = sys.argv[1:]
 # --exe PATH: test a built Terjiman.exe instead of the Python script.
-EXE = Path(sys.argv[sys.argv.index("--exe") + 1]).resolve() if "--exe" in sys.argv else None
+EXE = Path(ARGV[ARGV.index("--exe") + 1]).resolve() if "--exe" in ARGV else None
+ARGS = [a for i, a in enumerate(ARGV) if not a.startswith("--") and not (i and ARGV[i - 1] == "--exe")]
+OUT = Path(ARGS[0] if ARGS else ROOT / "test-output" / "app").resolve()
 START_LIMIT = 10 if EXE else 3      # a one-file exe unpacks itself first
 HOME = OUT / "home"
 SERVER = "Terjiman-" + hashlib.sha1(f"{getpass.getuser()}|{HOME}".lower().encode()).hexdigest()[:12]
