@@ -1,4 +1,5 @@
-"""Draws assets/terjiman.png and assets/terjiman.ico with Qt, so no extra packages are needed.
+"""Draws assets/terjiman.png, assets/terjiman.ico and the web version's icons (web/icons) with Qt, so no extra
+packages are needed.
 
 The sky blue of East Turkistan's flag, the Kok Bayraq (#0099FF, the same as T-Player), with a white speech bubble
 that holds the letter te, the first letter of the Uyghur word for translator.
@@ -18,14 +19,22 @@ BLUE = QColor(0, 153, 255)
 SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 
 
-def draw() -> QImage:
+def draw(full: bool = False, scale: float = 1.0) -> QImage:
+    """full: a blue square without rounded corners (phones round it themselves), with the bubble shrunk by scale so
+    it stays inside the part that every phone shows."""
     image = QImage(SIZE, SIZE, QImage.Format.Format_ARGB32_Premultiplied)
     image.fill(Qt.GlobalColor.transparent)
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(BLUE)
-    painter.drawRoundedRect(QRectF(0, 0, SIZE, SIZE), SIZE * 0.225, SIZE * 0.225)
+    if full:
+        painter.drawRect(QRectF(0, 0, SIZE, SIZE))
+    else:
+        painter.drawRoundedRect(QRectF(0, 0, SIZE, SIZE), SIZE * 0.225, SIZE * 0.225)
+    painter.translate(SIZE / 2, SIZE / 2)
+    painter.scale(scale, scale)
+    painter.translate(-SIZE / 2, -SIZE / 2)
 
     body = QRectF(SIZE * 0.16, SIZE * 0.18, SIZE * 0.68, SIZE * 0.52)
     bubble = QPainterPath()
@@ -84,3 +93,11 @@ if __name__ == "__main__":
     shrink(big, 256).save(str(assets / "terjiman.png"))
     (assets / "terjiman.ico").write_bytes(ico([shrink(big, s) for s in SIZES]))
     print("wrote", assets / "terjiman.png", "and", assets / "terjiman.ico")
+    web = ROOT / "web" / "icons"
+    web.mkdir(parents=True, exist_ok=True)
+    for size in (192, 512):
+        shrink(big, size).save(str(web / f"icon-{size}.png"))
+    shrink(big, 32).save(str(web / "favicon-32.png"))
+    shrink(draw(full=True, scale=0.8), 512).save(str(web / "maskable-512.png"))     # Android: inside the round mask
+    shrink(draw(full=True), 180).save(str(web / "apple-touch-icon.png"))           # iPhone: opaque, rounded by iOS
+    print("wrote the web icons in", web)

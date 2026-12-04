@@ -1,0 +1,54 @@
+# Terjiman Web: checks the web version, then puts the web/ folder online with GitHub Pages
+# at https://tahirjananwar.github.io/terjiman/
+# It runs when something in web/ (or what checks it) changes on main, or by hand (Actions → Run workflow).
+# A new version reaches people's phones through the update button: change the version in web/js/version.js,
+# web/version.json and web/sw.js together (tools/check_web.py stops the upload when they differ).
+name: Web version (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "engine.py"
+      - "tools/check_web.py"
+      - "tools/web_dump.mjs"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # The same answers as the desktop app (engine.py, with the same jiter), all texts, all files.
+      - name: Check the web version
+        run: |
+          python -m pip install jiter==0.19.0
+          python tools/check_web.py
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+      - id: deployment
+        uses: actions/deploy-pages@v5

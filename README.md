@@ -5,6 +5,7 @@
 ئۇيغۇرچە يېزىڭ، ئىنگلىزچە ئەۋەتىڭ. تەرجىمان ھەر قانداق پروگراممىدا ئىشلەيدۇ: Ctrl+Shift+Space نى بېسىڭ، ئۇيغۇرچە
 يېزىڭ، Claude ئۈچ خىل ئىنگلىزچە جۈملە بېرىدۇ، ھەر بىرىنىڭ ئاستىدا ئۇيغۇرچە مەنىسى بار. بىرىنى چېكىڭ ياكى Enter نى بېسىڭ.
 ئاچقۇچىڭىز بولمىسا، تەرجىمان Google ئارقىلىق ھەقسىز ئىشلەيدۇ.
+تېلېفوندا ئىشلىتىش ئۈچۈن: **[tahirjananwar.github.io/terjiman](https://tahirjananwar.github.io/terjiman/)**
 
 Terjiman (تەرجىمان, "translator") is a small helper for Windows and Mac. Press **Ctrl+Shift+Space** (on a Mac
 **⌘+Shift+Space**) in any program
@@ -35,6 +36,23 @@ Turkish or Arabic instead of English, or check your meaning in another language 
 | ![Terjiman in English](docs/terjiman-en.png) | ![Terjiman in Uyghur](docs/terjiman-ug.png) |
 
 The icon is the sky blue of the Kök Bayraq (#0099FF), like T-Player, with a white speech bubble and the letter ت.
+
+## On a phone: Terjiman Web
+
+**[tahirjananwar.github.io/terjiman](https://tahirjananwar.github.io/terjiman/)** is Terjiman in the browser, for
+iPhone, Android, Mac, Windows and Linux. Nothing to download.
+
+- Write in Uyghur and the versions appear. **Tap one to copy it**, then paste it in WhatsApp or anywhere. On a
+  phone, **Share** sends it straight to another app. On a computer, **Enter** copies the first version.
+- **Read a message**: paste a message you got, read it in Uyghur, and the reply you write next is made to fit it.
+- Free with Google Translate. Put your own Claude key in **⚙** (Settings) for the three versions. The key is kept
+  only in that browser on that device and is only sent to Anthropic, so use it only on your own phone or computer.
+- **Install it like an app**: on iPhone or iPad, in Safari tap **Share → Add to Home Screen**. On Android, and in
+  Chrome or Edge on a computer, click **Install app** in Settings (or the browser's own install button). It then
+  opens like an app, even without internet (translating still needs internet).
+- A new version shows an **Update** button at the top. Your key and settings stay.
+
+A web page can't type into other apps or listen for Ctrl+Shift+Space: for that, use the Windows or Mac app.
 
 ## Download
 
@@ -153,6 +171,11 @@ Click it:
   `.dmg` (Qt 6.4 and Python 3.11 from python.org, for macOS 10.15), `tools/mac_min_version.py` checks that no file
   in the app needs a newer macOS
 - `.github/workflows/build.yml`: pushing a tag `vX.Y.Z` builds all three downloads into a draft release
+- `web/`: Terjiman Web, a plain static page with no build step. `web/js/engine.js` is `engine.py` in JavaScript
+  (it calls Claude straight from the browser and Google's free service the same way), `web/sw.js` keeps the
+  offline copy. `.github/workflows/pages.yml` runs `tools/check_web.py` and puts `web/` on GitHub Pages whenever
+  `web/` changes on main. For a new web version, change the version in `web/js/version.js`, `web/version.json`
+  and `web/sw.js` together: phones then get the Update button.
 
 Checks (they cost nothing: canned demo answers, free Google Translate, and a fake key that Anthropic refuses):
 
@@ -164,6 +187,14 @@ Checks (they cost nothing: canned demo answers, free Google Translate, and a fak
 ```
 
 On a Mac, `tools/check_mac.py` checks the shortcut, the Accessibility check and HTTPS.
+
+For the web version (`tools/check_web.py` needs node; it compares `engine.js` with `engine.py` in about 3,300
+cases), then open http://localhost:8766/?demo=1 for canned answers (`?sw=1` also turns on the offline copy):
+
+```
+.venv\Scripts\python.exe tools\check_web.py
+.venv\Scripts\python.exe tools\serve_web.py
+```
 
 `check_app.py` drives real windows (a test copy of Terjiman and Notepad) with real keystrokes. It waits until the
 keyboard and mouse are idle and stops if another window comes to the front. `terjiman.py --screenshot DIR` makes

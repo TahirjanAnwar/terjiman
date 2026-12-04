@@ -349,6 +349,8 @@ def short(text: str) -> str:
 
 
 GIT_COPY = not FROZEN and (APP_DIR / ".git").exists()      # a git clone updates with git pull
+# Commits that change only the web version (web/) or GitHub's build files are not an update for this app.
+DESKTOP_FILES = ("--", ".", ":(exclude)web", ":(exclude).github")
 WINDOWS_ASSET = "Terjiman.exe"                               # what a built app downloads from the release
 
 
@@ -1698,7 +1700,7 @@ class Terjiman(QObject):
                 code, _, err = git("fetch", "--quiet", "origin", timeout=120)
                 count = "0"
                 if code == 0:
-                    code, count, err = git("rev-list", "--count", "HEAD..@{u}")
+                    code, count, err = git("rev-list", "--count", "HEAD..@{u}", *DESKTOP_FILES)
                 if code == 0:
                     n = int(count or "0")
                     if n == 0:
@@ -1708,7 +1710,7 @@ class Terjiman(QObject):
                         elif not quiet:
                             self.later(lambda: self._message(self.t("upd_latest")))
                         return
-                    _, changes, _ = git("log", "--format=%s", "HEAD..@{u}")
+                    _, changes, _ = git("log", "--format=%s", "HEAD..@{u}", *DESKTOP_FILES)
                     lines = changes.splitlines()[:12]
                     self.later(lambda: self._updates_found(n, lines, quiet))
                     return

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ug" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.anthropic.com https://translate.googleapis.com; img-src 'self' data:; script-src 'self'; style-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1b1c22">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Terjiman: write in your own language and send it in English, Turkish, Arabic or Dutch. Three versions to choose from, each with its meaning, so you can check it.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Terjiman">
+<title>Terjiman · تەرجىمان</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/UKIJTuzQ.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body class="loading">
+<main id="app">
+  <header class="top">
+    <img class="logo" src="icons/icon-192.png" alt="" width="30" height="30">
+    <h1 class="title" data-t="app_title">Terjiman</h1>
+    <span id="demo" class="demo" hidden>DEMO</span>
+    <span class="grow"></span>
+    <button id="updateBtn" class="update" type="button" hidden></button>
+    <button id="settingsBtn" class="iconbtn" type="button" data-t-aria="settings">⚙</button>
+  </header>
+
+  <div class="bar">
+    <button id="pair" class="chip" type="button"></button>
+    <button id="readBtn" class="linkbtn" type="button" data-t="read_button"></button>
+  </div>
+
+  <div id="banner" class="banner" hidden>
+    <span data-t="free_mode"></span>
+    <button id="bannerBtn" class="primary small" type="button" data-t="settings"></button>
+  </div>
+
+  <section id="readPanel" class="read" hidden>
+    <div class="readHead">
+      <span class="label" data-t="they_wrote"></span>
+      <button id="readClose" class="iconbtn small" type="button" data-t-aria="close">✕</button>
+    </div>
+    <textarea id="readInput" class="field content" rows="2" dir="auto" autocomplete="off" data-t-placeholder="read_placeholder"></textarea>
+    <div class="row end">
+      <button id="readPaste" type="button" data-t="paste"></button>
+      <button id="readGo" class="primary" type="button" data-t="read_go"></button>
+    </div>
+    <div id="readOut" class="readOut content" dir="auto" hidden></div>
+    <div id="replyHint" class="hint" hidden data-t="reply_below"></div>
+  </section>
+
+  <textarea id="input" class="field input content" rows="3" dir="auto" autocomplete="off"></textarea>
+
+  <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+  <section class="results">
+    <div id="mode" class="mode" hidden></div>
+    <div id="cards" class="cards"></div>
+    <div id="note" class="note content" dir="auto" hidden></div>
+  </section>
+
+  <footer class="foot">
+    <span id="hint" class="hint"></span>
+  </footer>
+</main>
+
+<div id="settings" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle" data-t="settings_title"></h2>
+
+    <label class="item"><span class="label" data-t="target_label"></span><select id="sTarget"></select></label>
+    <label class="item"><span class="label" data-t="mine_label"></span><select id="sMine"></select></label>
+
+    <fieldset class="item">
+      <legend class="label" data-t="quality_label"></legend>
+      <label class="radio"><input type="radio" name="quality" value="best"><span data-t="quality_best"></span></label>
+      <label class="radio"><input type="radio" name="quality" value="fast"><span data-t="quality_fast"></span></label>
+      <label class="radio"><input type="radio" name="quality" value="google"><span data-t="quality_free"></span></label>
+    </fieldset>
+
+    <div class="item">
+      <label class="label" for="sKey" data-t="key_label"></label>
+      <div class="row">
+        <input id="sKey" class="field grow" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">
+        <button id="sKeyCheck" type="button" data-t="key_check"></button>
+      </div>
+      <div class="row links">
+        <a id="sKeyGet" href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer"><span data-t="key_get"></span> ↗</a>
+        <button id="sKeyRemove" class="linkbtn" type="button" data-t="key_remove" hidden></button>
+      </div>
+      <p class="hint" data-t="key_where"></p>
+    </div>
+
+    <label class="item"><span class="label" data-t="ui_language"></span><select id="sLang"></select></label>
+
+    <div class="item row">
+      <span id="sVersion" class="hint grow"></span>
+      <button id="sUpdate" type="button" data-t="check_updates"></button>
+    </div>
+    <div class="item">
+      <button id="sInstall" type="button" data-t="install" hidden></button>
+      <p id="sInstallIos" class="hint" data-t="install_ios" hidden></p>
+    </div>
+    <p class="hint"><span data-t="privacy_note"></span>
+      <a href="https://github.com/TahirjanAnwar/terjiman/releases/latest" target="_blank" rel="noopener noreferrer"><span data-t="desktop_apps"></span> ↗</a></p>
+
+    <p id="sMessage" class="message" role="status" aria-live="polite" hidden></p>
+    <div class="row end buttons">
+      <button id="sCancel" type="button" data-t="cancel"></button>
+      <button id="sSave" class="primary" type="button" data-t="save"></button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript><p class="noscript">Terjiman needs JavaScript. Please turn it on.</p></noscript>
+</body>
+</html>
